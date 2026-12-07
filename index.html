@@ -32,8 +32,8 @@
 </div>
 <section class="panel" id="hasilscan"><div class="step">Album resi</div><h3>Album resi</h3><p class="muted">Barcode yang cocok langsung pindah dari Belum Dicetak ke Sudah Dicetak.</p>
 <div class="album-tabs" role="group" aria-label="Pilih album"><button id="albumTodo" aria-pressed="true">Belum Dicetak<strong id="todoCount">0</strong></button><button id="albumDone" aria-pressed="false">Sudah Dicetak<strong id="doneCount">0</strong></button></div>
-<div class="scan-lists album"><div class="scan-list todo" id="todoAlbum"><h3>Belum Dicetak</h3><small>Pesanan baru dan resi lama yang hilang</small><ul id="todoList"></ul></div><div class="scan-list done" id="doneAlbum" hidden><h3>Sudah Dicetak</h3><small>Scan fisik atau cetak dikonfirmasi</small><ul id="doneList"></ul></div></div></section>
-<section class="panel printbox" id="cetak"><div class="step">04 / Cetak thermal</div><h3>Cetak sisa resi &middot; 100 × 150 mm</h3><p class="muted" id="printSummary"></p><p class="hint">Isi dan barcode asli Shopee dipertahankan. Atur kertas 100 × 150 mm, skala 100%, portrait, margin 0.</p><label class="checks"><input id="allScanned" type="checkbox"><span>Saya sudah memindai semua label fisik yang masih ada.</span></label><div class="row"><button id="print" class="primary">Siapkan PDF thermal</button></div>
+<div class="scan-lists album"><div class="scan-list todo" id="todoAlbum"><h3>Belum Dicetak</h3><small>Resi yang belum discan. Tidak perlu discan jika mau dicetak.</small><div class="row"><button id="printTodo" class="primary mini">Cetak semua yang belum dicetak</button></div><ul id="todoList"></ul></div><div class="scan-list done" id="doneAlbum" hidden><h3>Sudah Dicetak</h3><small>Scan fisik atau cetak dikonfirmasi</small><ul id="doneList"></ul></div></div></section>
+<section class="panel printbox" id="cetak"><div class="step">04 / Cetak thermal</div><h3>Cetak sisa resi &middot; 100 × 150 mm</h3><p class="muted" id="printSummary"></p><p class="hint">Isi dan barcode asli Shopee dipertahankan. Atur kertas 100 × 150 mm, skala 100%, portrait, margin 0.</p><div class="row"><button id="print" class="primary">Cetak sisa sekarang</button></div>
 <div id="pending" class="pending" hidden><p id="pendingText"></p><div class="row"><a id="downloadPrint" class="file-action primary" download="resi-sisa.pdf">Unduh PDF 100 × 150</a><button id="printNow" class="primary">Cetak langsung</button><button id="openPrint">Buka PDF / cetak</button></div><div class="row"><button id="confirmPrint">Konfirmasi berhasil cetak</button><button id="cancelPrint">Batalkan hasil</button></div></div></section>
 <section class="panel" id="cadangan"><div class="step">Cadangan</div><h3>Ekspor &amp; impor data</h3><p class="muted">Simpan cadangan berkala. File cadangan berisi PDF resi lengkap, jadi simpan dengan hati-hati.</p><div class="row"><button id="exp" class="mini">Ekspor cadangan</button><button id="impBtn" class="mini">Impor cadangan</button><input id="impFile" type="file" accept="application/json,.json" hidden><button id="clear" class="mini danger">Hapus semua data</button></div></section>
 <section class="panel"><div class="row"><h3 class="grow" style="margin:0">Riwayat aktivitas</h3></div><ul id="history" class="history"></ul></section>
@@ -100,7 +100,7 @@ function handleScan(raw){
   const hit=findItem(n);
   if(!hit){beep(false);msg("bad","Tidak ditemukan di daftar: "+n);return}
   if(hit.status===1){beep(false);msg("info","Sudah discan sebelumnya: "+hit.code);return}
-  hit.status=1;hit.ts=Date.now();saveItem(hit);beep(true);msg("ok","Sudah dicetak: "+hit.code);render();
+  hit.status=1;hit.ts=Date.now();saveItem(hit);beep(true);render();msg("ok","Masuk Sudah Dicetak: "+(hit.code.startsWith("HAL-")?n:hit.code)+" · sisa belum dicetak: "+items.filter(x=>x.status===0).length);
 }
 $("scanForm").onsubmit=e=>{e.preventDefault();handleScan($("scan").value);$("scan").value="";$("scan").focus()};
 /* kamera */
@@ -139,25 +139,26 @@ function render(){
   $("albumTodo").setAttribute("aria-pressed",tab===0);$("albumDone").setAttribute("aria-pressed",tab===1);
   $("todoAlbum").hidden=tab!==0;$("doneAlbum").hidden=tab!==1;
   fill($("todoList"),a,false);fill($("doneList"),b,true);
-  $("printSummary").textContent=a.length?a.length+" resi belum dicetak akan masuk PDF.":"Tidak ada resi tersisa untuk dicetak.";
-  $("print").disabled=!a.length;
+  $("printSummary").textContent=a.length?a.length+" resi belum dicetak akan dicetak (yang sudah discan tidak ikut).":"Tidak ada resi tersisa untuk dicetak.";
+  $("print").disabled=!a.length;$("printTodo").disabled=!a.length;
 }
+$("printTodo").onclick=()=>{$("print").click();$("cetak").scrollIntoView({behavior:"smooth"})};
 $("albumTodo").onclick=()=>{tab=0;render()};$("albumDone").onclick=()=>{tab=1;render()};
 /* cetak sisa */
 $("print").onclick=async()=>{
   const todo=items.filter(x=>x.status===0);if(!todo.length)return;
-  if(!$("allScanned").checked){msg("bad","Centang dulu bahwa semua label fisik sudah dipindai.");return}
   $("print").disabled=true;
   try{
     const out=await PDFLib.PDFDocument.create(),cache=new Map();
     for(const it of todo){const f=files.get(it.fileId);if(!f)continue;if(!cache.has(it.fileId))cache.set(it.fileId,await PDFLib.PDFDocument.load(f.bytes.slice(0)));const[pg]=await out.copyPages(cache.get(it.fileId),[it.page]);out.addPage(pg)}
     if(pendUrl)URL.revokeObjectURL(pendUrl);
     pendUrl=URL.createObjectURL(new Blob([await out.save()],{type:"application/pdf"}));pend=todo.map(x=>x.code);
-    $("downloadPrint").href=pendUrl;$("pendingText").textContent=todo.length+" halaman siap dicetak. Setelah berhasil, tekan Konfirmasi.";$("pending").hidden=false;log("PDF thermal disiapkan: "+todo.length+" halaman");
+    $("downloadPrint").href=pendUrl;$("pendingText").textContent=todo.length+" resi sedang dicetak. Setelah hasil cetak benar, tekan Konfirmasi supaya masuk Sudah Dicetak.";$("pending").hidden=false;log("PDF thermal disiapkan: "+todo.length+" halaman");doPrint();
   }catch(e){msg("bad","Gagal menyusun PDF.")}
   render();
 };
-$("printNow").onclick=()=>{if(!pendUrl)return;const o=$("pf");if(o)o.remove();const f=document.createElement("iframe");f.id="pf";f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){window.open(pendUrl,"_blank")}};f.src=pendUrl;document.body.appendChild(f)};
+function doPrint(){if(!pendUrl)return;const o=$("pf");if(o)o.remove();const f=document.createElement("iframe");f.id="pf";f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){window.open(pendUrl,"_blank")}};f.src=pendUrl;document.body.appendChild(f)}
+$("printNow").onclick=doPrint;
 $("openPrint").onclick=()=>{if(pendUrl)window.open(pendUrl,"_blank")};
 $("confirmPrint").onclick=()=>{items.forEach(x=>{if(pend.includes(x.code)){x.status=1;x.ts=Date.now();saveItem(x)}});log(pend.length+" resi dikonfirmasi tercetak");pend=[];$("pending").hidden=true;render()};
 $("cancelPrint").onclick=()=>{pend=[];$("pending").hidden=true;log("Hasil cetak dibatalkan")};
@@ -165,9 +166,9 @@ $("cancelPrint").onclick=()=>{pend=[];$("pending").hidden=true;log("Hasil cetak 
 const GUIDE={title:"Panduan ResiFlow",steps:[
 "Upload PDF Shopee di bagian Upload PDF, lalu tekan Impor PDF. Satu halaman dianggap satu label.",
 "Scan semua label fisik yang masih ada di meja packing (scanner USB atau kamera HP). Setiap resi yang cocok otomatis pindah dari Belum Dicetak ke Sudah Dicetak.",
-"Kalau semua label fisik sudah discan, centang kotak konfirmasi di bagian Cetak sisa.",
-"Tekan Siapkan PDF thermal, lalu Cetak langsung. Atur kertas 100 x 150 mm, skala 100%, portrait, margin 0.",
-"Setelah hasil cetak benar, tekan Konfirmasi berhasil cetak supaya semua resi tadi masuk ke Sudah Dicetak.",
+"Jumlah Belum Dicetak otomatis berkurang setiap resi discan. Sisanya adalah resi yang belum ada label fisiknya.",
+"Kapan saja, tekan Cetak sisa sekarang (atau Cetak semua yang belum dicetak di tab Belum Dicetak). Hanya resi yang belum discan yang ikut tercetak. Atur kertas 100 x 150 mm, skala 100%, portrait, margin 0.",
+"Setelah hasil cetak benar, tekan Konfirmasi berhasil cetak supaya resi tadi masuk ke Sudah Dicetak.",
 "Ekspor cadangan secara berkala di bagian Cadangan."],
 tips:[
 "Nomor tidak terbaca: nomor resi tidak ditemukan di halaman PDF. Resi tetap ikut tercetak, tapi tidak bisa dicocokkan lewat scan. Gunakan tombol Tandai dicetak secara manual jika perlu.",
