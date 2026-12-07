@@ -13,13 +13,15 @@
 </style>
 <style>.scan-lists{display:grid;grid-template-columns:1fr 1fr;gap:12px}.scan-list{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}.scan-list.done{border-top:3px solid var(--ok)}.scan-list.todo{border-top:3px solid var(--gold)}.scan-list h3{margin:0;font-size:16px}.scan-list strong{font-size:23px;font-variant-numeric:tabular-nums}.scan-list ul{list-style:none;padding:0;margin:8px 0 0;max-height:340px;overflow:auto}.scan-list li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 0;flex-wrap:wrap}.scan-list li code{font:650 13px ui-monospace,monospace;overflow-wrap:anywhere;display:block}.scan-list li .grow{min-width:120px}.scan-list li small{display:block}.scan-list .empty{padding:12px 2px;text-align:left}.scan-list .mini{min-height:40px}.scan-list.done strong{color:var(--ok)}.scan-list.todo strong{color:var(--warn)}@media(max-width:700px){.scan-lists{grid-template-columns:1fr}}</style><style>.file-action{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid var(--brand);border-radius:10px;padding:10px 15px;min-height:48px;font-weight:700;background:var(--brand);color:#fff}.file-action[aria-disabled="true"]{opacity:.45;pointer-events:none}.printbox .pending .row>*{flex:1 1 170px}.album-actions .primary{min-height:55px}#printMessage{overflow-wrap:anywhere}</style>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}#msgbox{display:block}.scan-preview video{display:block}.scan-preview video[hidden],.scan-preview .live-frame[hidden]{display:none}.li-actions{display:flex;gap:6px}</style>
+<style>.guide summary{cursor:pointer;font-weight:750;font-size:17px;min-height:44px;display:flex;align-items:center}.guide ol{padding-left:22px;margin:8px 0}.guide li{margin:8px 0}.guide h4{margin:16px 0 4px;font-size:14px}.guide ul{padding-left:20px;margin:4px 0}.guide .row{margin-top:12px}</style>
 </head>
 <body>
 <header><div class="topline"><div class="brand"><div class="logo" aria-hidden="true">RF</div><div><h1>ResiFlow</h1><p>Penyimpanan lokal permanen &middot; Thermal 100 × 150 mm</p></div></div><span class="tag">UMKM / SHIPPING DESK</span></div></header>
 <main>
 <div class="hero"><div><h2>Cek resi fisik &amp; cetak sisanya</h2><p class="muted">Upload PDF Shopee, scan label yang masih ada di meja packing, lalu cetak sisanya. Status resi tersimpan di browser, jadi tidak hilang saat halaman ditutup.</p></div></div>
 <div class="stats"><div class="stat"><span>Total resi</span><strong id="total">0</strong><small>Semua batch tersimpan</small></div><div class="stat ok"><span>Sudah dicetak</span><strong id="old">0</strong><small>Discan atau cetak dikonfirmasi</small></div><div class="stat warn"><span>Belum dicetak</span><strong id="new">0</strong><small>Belum ditemukan secara fisik</small></div><div class="stat bad"><span>Perlu diperiksa</span><strong id="issues">0</strong><small>Nomor resi tidak terbaca</small></div></div>
-<nav class="jump"><a href="#pindai">Scan resi</a><a href="#impor">Upload PDF</a><a href="#hasilscan">Album resi</a><a href="#cetak">Cetak sisa</a><a href="#cadangan">Cadangan</a></nav>
+<nav class="jump"><a href="#panduan">Panduan</a><a href="#pindai">Scan resi</a><a href="#impor">Upload PDF</a><a href="#hasilscan">Album resi</a><a href="#cetak">Cetak sisa</a><a href="#cadangan">Cadangan</a></nav>
+<section class="panel guide" id="panduan"><details><summary>Panduan penggunaan</summary><div id="guideBody"></div><div class="row"><button id="copyGuide" class="mini">Salin panduan</button><small id="copyInfo" class="muted" role="status"></small></div></details></section>
 <div class="columns">
 <section class="panel scan-main" id="pindai"><div class="step">02 / Pindai barcode</div><h3>Scan label fisik yang masih ada</h3><p class="muted">Pakai scanner USB (klik kolom lalu tembak) atau kamera HP. Label yang hilang tidak perlu ditandai.</p>
 <div class="scan-preview"><p id="ph" style="padding:34px 14px 0">Kamera belum aktif. Scanner USB tetap bisa dipakai lewat kolom di bawah.</p><video id="video" playsinline muted hidden></video><div class="live-frame" id="frame" hidden></div></div>
@@ -32,7 +34,7 @@
 <div class="album-tabs" role="group" aria-label="Pilih album"><button id="albumTodo" aria-pressed="true">Belum Dicetak<strong id="todoCount">0</strong></button><button id="albumDone" aria-pressed="false">Sudah Dicetak<strong id="doneCount">0</strong></button></div>
 <div class="scan-lists album"><div class="scan-list todo" id="todoAlbum"><h3>Belum Dicetak</h3><small>Pesanan baru dan resi lama yang hilang</small><ul id="todoList"></ul></div><div class="scan-list done" id="doneAlbum" hidden><h3>Sudah Dicetak</h3><small>Scan fisik atau cetak dikonfirmasi</small><ul id="doneList"></ul></div></div></section>
 <section class="panel printbox" id="cetak"><div class="step">04 / Cetak thermal</div><h3>Cetak sisa resi &middot; 100 × 150 mm</h3><p class="muted" id="printSummary"></p><p class="hint">Isi dan barcode asli Shopee dipertahankan. Atur kertas 100 × 150 mm, skala 100%, portrait, margin 0.</p><label class="checks"><input id="allScanned" type="checkbox"><span>Saya sudah memindai semua label fisik yang masih ada.</span></label><div class="row"><button id="print" class="primary">Siapkan PDF thermal</button></div>
-<div id="pending" class="pending" hidden><p id="pendingText"></p><div class="row"><a id="downloadPrint" class="file-action primary" download="resi-sisa.pdf">Unduh PDF 100 × 150</a><button id="openPrint">Buka PDF / cetak</button></div><div class="row"><button id="confirmPrint">Konfirmasi berhasil cetak</button><button id="cancelPrint">Batalkan hasil</button></div></div></section>
+<div id="pending" class="pending" hidden><p id="pendingText"></p><div class="row"><a id="downloadPrint" class="file-action primary" download="resi-sisa.pdf">Unduh PDF 100 × 150</a><button id="printNow" class="primary">Cetak langsung</button><button id="openPrint">Buka PDF / cetak</button></div><div class="row"><button id="confirmPrint">Konfirmasi berhasil cetak</button><button id="cancelPrint">Batalkan hasil</button></div></div></section>
 <section class="panel" id="cadangan"><div class="step">Cadangan</div><h3>Ekspor &amp; impor data</h3><p class="muted">Simpan cadangan berkala. File cadangan berisi PDF resi lengkap, jadi simpan dengan hati-hati.</p><div class="row"><button id="exp" class="mini">Ekspor cadangan</button><button id="impBtn" class="mini">Impor cadangan</button><input id="impFile" type="file" accept="application/json,.json" hidden><button id="clear" class="mini danger">Hapus semua data</button></div></section>
 <section class="panel"><div class="row"><h3 class="grow" style="margin:0">Riwayat aktivitas</h3></div><ul id="history" class="history"></ul></section>
 <p class="foot">ResiFlow &middot; Penyimpanan lokal di browser ini. Bukan aplikasi resmi Shopee.</p>
@@ -57,19 +59,25 @@ function msg(type,t){const m=$("message");m.hidden=false;m.textContent=t;m.style
 function log(t){const li=document.createElement("li");li.textContent=new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})+" · "+t;const h=$("history");h.prepend(li);while(h.children.length>30)h.lastChild.remove()}
 function beep(ok){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator();o.frequency.value=ok?880:220;o.connect(c.destination);o.start();setTimeout(()=>{o.stop();c.close()},ok?90:260)}catch(e){}}
 /* baca PDF */
-function findResi(text){const t=text.replace(/\s+/g," ");let m=t.match(/\bSPX[A-Z]{0,3}\d{8,}\b/i);if(m)return m[0].toUpperCase();m=t.match(/no\.?\s*resi\s*[:\-]?\s*([A-Z0-9]{8,})/i);if(m)return m[1].toUpperCase();m=t.match(/\b[A-Z]{2,5}\d{9,15}\b/);return m?m[0]:null}
-async function bcCanvas(cv){if(!("BarcodeDetector" in window))return null;try{const r=await new BarcodeDetector().detect(cv);return r.length?r[0].rawValue.toUpperCase().replace(/[^A-Z0-9]/g,""):null}catch(e){return null}}
+const clean=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,"");
+function tokens(text){const s=new Set(),u=text.toUpperCase();u.split(/[^A-Z0-9]+/).forEach(w=>{if(w.length>=8&&w.length<=30&&/\d/.test(w))s.add(w)});(u.replace(/\s+/g,"").match(/SPX[A-Z]{0,3}\d{8,}/g)||[]).forEach(w=>s.add(w));return[...s].slice(0,40)}
+function findResi(text){const t=text.replace(/\s+/g," ");let m=t.match(/\bSPX[A-Z]{0,3}\d{8,}\b/i);if(m)return m[0].toUpperCase();m=t.replace(/\s+/g,"").match(/SPX[A-Z]{0,3}\d{8,}/i);if(m)return m[0].toUpperCase();m=t.match(/no\.?\s*resi\s*[:\-]?\s*([A-Z0-9]{8,})/i);if(m)return m[1].toUpperCase();m=t.match(/\b[A-Z]{2,5}\d{9,15}\b/);return m?m[0]:null}
+async function bcCanvas(cv){
+  if("BarcodeDetector" in window){try{const r=await new BarcodeDetector().detect(cv),v=r.map(x=>clean(x.rawValue)).filter(Boolean);if(v.length)return v}catch(e){}}
+  try{const rd=new ZXing.MultiFormatReader(),h=new Map();h.set(ZXing.DecodeHintType.TRY_HARDER,true);rd.setHints(h);const bm=new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cv)));const t=clean(rd.decode(bm).getText());return t?[t]:[]}catch(e){return[]}
+}
+async function pageBarcodes(pg){const vp=pg.getViewport({scale:2}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;return bcCanvas(cv)}
 async function readPdf(file){
   const buf=await file.arrayBuffer(),id=Date.now()+"-"+Math.random().toString(36).slice(2,6),rec={id,name:file.name,bytes:buf};
   files.set(id,rec);saveFile(rec);
   const doc=await pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0))}).promise;let a=0,d=0,n=0;
   for(let p=1;p<=doc.numPages;p++){
     $("prog").textContent=file.name+": halaman "+p+"/"+doc.numPages;
-    const pg=await doc.getPage(p),tc=await pg.getTextContent();let code=findResi(tc.items.map(i=>i.str).join(" "));
-    if(!code){const vp=pg.getViewport({scale:2}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;code=await bcCanvas(cv)}
+    const pg=await doc.getPage(p),tc=await pg.getTextContent();const text=tc.items.map(i=>i.str).join(" ");let code=findResi(text),alts=tokens(text);
+    if(!code){const v=await pageBarcodes(pg);if(v.length){code=v[0];alts=[...new Set([...v,...alts])]}}
     if(!code){code="HAL-"+id+"-"+p;n++}
     if(items.some(x=>x.code===code)){d++;continue}
-    const it={code,fileId:id,page:p-1,status:0,seq:++seq,ts:Date.now()};items.push(it);saveItem(it);a++;
+    const it={code,alts,fileId:id,page:p-1,status:0,seq:++seq,ts:Date.now()};items.push(it);saveItem(it);a++;
   }
   return{a,d,n};
 }
@@ -81,9 +89,15 @@ $("import").onclick=async()=>{
   msg(a?"ok":"info",a+" resi baru masuk"+(d?", "+d+" sudah ada":"")+(n?", "+n+" nomor tidak terbaca":""));render();
 };
 /* scan */
+function findItem(raw){
+  const n=clean(raw);if(n.length<6)return null;
+  const e=items.find(x=>x.code===n);if(e)return e;
+  const c=items.filter(x=>(x.alts||[]).includes(n));if(c.length===1)return c[0];
+  return items.find(x=>n.length>=8&&!x.code.startsWith("HAL-")&&(n.includes(x.code)||x.code.includes(n)))||null;
+}
 function handleScan(raw){
-  const n=String(raw).toUpperCase().replace(/[^A-Z0-9]/g,"");if(n.length<6)return;
-  const hit=items.find(x=>x.code===n)||items.find(x=>n.length>=8&&(n.includes(x.code)||x.code.includes(n)));
+  const n=clean(raw);if(n.length<6)return;
+  const hit=findItem(n);
   if(!hit){beep(false);msg("bad","Tidak ditemukan di daftar: "+n);return}
   if(hit.status===1){beep(false);msg("info","Sudah discan sebelumnya: "+hit.code);return}
   hit.status=1;hit.ts=Date.now();saveItem(hit);beep(true);msg("ok","Sudah dicetak: "+hit.code);render();
@@ -91,12 +105,12 @@ function handleScan(raw){
 $("scanForm").onsubmit=e=>{e.preventDefault();handleScan($("scan").value);$("scan").value="";$("scan").focus()};
 /* kamera */
 let camOn=false,stream=null,zr=null,lc="",lt=0;
-function camHit(v){const t=Date.now();if(v===lc&&t-lt<2500)return;lc=v;lt=t;handleScan(v)}
+function camHit(vals){vals=[].concat(vals);const t=Date.now(),k=vals.join("|");if(k===lc&&t-lt<2500)return;lc=k;lt=t;handleScan(vals.find(v=>findItem(v))||vals[0])}
 async function startCam(){
   const v=$("video");v.hidden=false;$("frame").hidden=false;$("ph").hidden=true;
   try{
     camOn=true;
-    if("BarcodeDetector" in window){stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});v.srcObject=stream;await v.play();const det=new BarcodeDetector();(async function loop(){if(!camOn)return;try{const r=await det.detect(v);if(r.length)camHit(r[0].rawValue)}catch(e){}setTimeout(loop,200)})()}
+    if("BarcodeDetector" in window){stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});v.srcObject=stream;await v.play();const det=new BarcodeDetector();(async function loop(){if(!camOn)return;try{const r=await det.detect(v);if(r.length)camHit(r.map(x=>x.rawValue))}catch(e){}setTimeout(loop,200)})()}
     else{zr=new ZXing.BrowserMultiFormatReader();zr.decodeFromConstraints({video:{facingMode:"environment"}},"video",r=>{if(r)camHit(r.getText())})}
     $("cameraBtn").textContent="Matikan kamera";
   }catch(e){stopCam();msg("bad","Kamera tidak bisa dibuka. Pakai alamat HTTPS dan izinkan akses kamera, atau pakai scanner USB.")}
@@ -110,7 +124,7 @@ function fill(ul,L,done){
   L.forEach(it=>{
     const li=document.createElement("li"),g=document.createElement("div");g.className="grow";
     const c=document.createElement("code"),s=document.createElement("small");s.className="muted";
-    const bad=it.code.startsWith("HAL-");c.textContent=bad?"(nomor tidak terbaca)":it.code;
+    const bad=it.code.startsWith("HAL-");c.textContent=bad?((it.alts&&it.alts[0])||"(nomor tidak terbaca)"):it.code;
     const f=files.get(it.fileId);s.textContent=(f?f.name:"file")+" · hal. "+(it.page+1);
     g.append(c,s);const b=document.createElement("button");b.className="mini";b.textContent=done?"Kembalikan":"Tandai dicetak";
     b.onclick=()=>{it.status=done?0:1;it.ts=Date.now();saveItem(it);log((done?"Dikembalikan: ":"Ditandai dicetak: ")+it.code);render()};
@@ -143,9 +157,38 @@ $("print").onclick=async()=>{
   }catch(e){msg("bad","Gagal menyusun PDF.")}
   render();
 };
+$("printNow").onclick=()=>{if(!pendUrl)return;const o=$("pf");if(o)o.remove();const f=document.createElement("iframe");f.id="pf";f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){window.open(pendUrl,"_blank")}};f.src=pendUrl;document.body.appendChild(f)};
 $("openPrint").onclick=()=>{if(pendUrl)window.open(pendUrl,"_blank")};
 $("confirmPrint").onclick=()=>{items.forEach(x=>{if(pend.includes(x.code)){x.status=1;x.ts=Date.now();saveItem(x)}});log(pend.length+" resi dikonfirmasi tercetak");pend=[];$("pending").hidden=true;render()};
 $("cancelPrint").onclick=()=>{pend=[];$("pending").hidden=true;log("Hasil cetak dibatalkan")};
+/* panduan */
+const GUIDE={title:"Panduan ResiFlow",steps:[
+"Upload PDF Shopee di bagian Upload PDF, lalu tekan Impor PDF. Satu halaman dianggap satu label.",
+"Scan semua label fisik yang masih ada di meja packing (scanner USB atau kamera HP). Setiap resi yang cocok otomatis pindah dari Belum Dicetak ke Sudah Dicetak.",
+"Kalau semua label fisik sudah discan, centang kotak konfirmasi di bagian Cetak sisa.",
+"Tekan Siapkan PDF thermal, lalu Cetak langsung. Atur kertas 100 x 150 mm, skala 100%, portrait, margin 0.",
+"Setelah hasil cetak benar, tekan Konfirmasi berhasil cetak supaya semua resi tadi masuk ke Sudah Dicetak.",
+"Ekspor cadangan secara berkala di bagian Cadangan."],
+tips:[
+"Nomor tidak terbaca: nomor resi tidak ditemukan di halaman PDF. Resi tetap ikut tercetak, tapi tidak bisa dicocokkan lewat scan. Gunakan tombol Tandai dicetak secara manual jika perlu.",
+"Tidak ditemukan di daftar: barcode yang discan tidak ada di PDF yang diimpor. Pastikan PDF-nya sudah diimpor dan label yang discan memang dari batch itu.",
+"Sudah discan sebelumnya: resi itu sudah ada di Sudah Dicetak. Tombol Kembalikan memindahkannya ke Belum Dicetak.",
+"Cetak langsung mungkin tidak jalan di HP iOS. Gunakan Unduh PDF atau Buka PDF / cetak.",
+"Data tersimpan hanya di browser yang dipakai. Jangan hapus data browser, dan ekspor cadangan sebelum ganti perangkat."]};
+(function(){const b=$("guideBody");
+  const ol=document.createElement("ol");GUIDE.steps.forEach(t=>{const li=document.createElement("li");li.textContent=t;ol.appendChild(li)});
+  const h=document.createElement("h4");h.textContent="Jika ada masalah";
+  const ul=document.createElement("ul");GUIDE.tips.forEach(t=>{const li=document.createElement("li");li.textContent=t;ul.appendChild(li)});
+  b.append(ol,h,ul);
+  $("copyGuide").onclick=async()=>{
+    const txt=GUIDE.title+"\n\n"+GUIDE.steps.map((t,i)=>(i+1)+". "+t).join("\n")+"\n\nJika ada masalah:\n"+GUIDE.tips.map(t=>"- "+t).join("\n");
+    let ok=false;
+    try{await navigator.clipboard.writeText(txt);ok=true}catch(e){
+      try{const a=document.createElement("textarea");a.value=txt;a.style.cssText="position:fixed;opacity:0";document.body.appendChild(a);a.select();ok=document.execCommand("copy");a.remove()}catch(e2){}
+    }
+    const i=$("copyInfo");i.textContent=ok?"Panduan disalin.":"Gagal menyalin. Salin manual dari teks di atas.";setTimeout(()=>i.textContent="",3000);
+  };
+})();
 /* cadangan */
 function b64(buf){const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
 function unb64(s){const r=atob(s),u=new Uint8Array(r.length);for(let i=0;i<r.length;i++)u[i]=r.charCodeAt(i);return u.buffer}
@@ -172,7 +215,22 @@ $("clear").onclick=async()=>{
   armed=false;b.textContent="Hapus semua data";items=[];files.clear();seq=0;pend=[];$("pending").hidden=true;
   await idb("resi","readwrite",s=>s.clear());await idb("files","readwrite",s=>s.clear());log("Semua data dihapus");render();
 };
-load();render();
+async function reindex(){
+  const need=items.filter(x=>!x.alts);if(!need.length)return;
+  const by=new Map();need.forEach(x=>{if(!by.has(x.fileId))by.set(x.fileId,[]);by.get(x.fileId).push(x)});
+  $("prog").textContent="Menyiapkan pencocokan barcode untuk data lama...";
+  for(const[id,L]of by){
+    const f=files.get(id);if(!f){L.forEach(x=>{x.alts=[];saveItem(x)});continue}
+    try{
+      const doc=await pdfjsLib.getDocument({data:new Uint8Array(f.bytes.slice(0))}).promise;
+      for(const x of L){const pg=await doc.getPage(x.page+1),tc=await pg.getTextContent();let a=tokens(tc.items.map(i=>i.str).join(" "));
+        if(x.code.startsWith("HAL-")||!a.length){const v=await pageBarcodes(pg);a=[...new Set([...v,...a])]}
+        x.alts=a;saveItem(x)}
+    }catch(e){}
+  }
+  $("prog").textContent="";render();
+}
+load().then(reindex);render();
 </script>
 </body>
 </html>
