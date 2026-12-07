@@ -14,6 +14,7 @@
 <style>.scan-lists{display:grid;grid-template-columns:1fr 1fr;gap:12px}.scan-list{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}.scan-list.done{border-top:3px solid var(--ok)}.scan-list.todo{border-top:3px solid var(--gold)}.scan-list h3{margin:0;font-size:16px}.scan-list strong{font-size:23px;font-variant-numeric:tabular-nums}.scan-list ul{list-style:none;padding:0;margin:8px 0 0;max-height:340px;overflow:auto}.scan-list li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 0;flex-wrap:wrap}.scan-list li code{font:650 13px ui-monospace,monospace;overflow-wrap:anywhere;display:block}.scan-list li .grow{min-width:120px}.scan-list li small{display:block}.scan-list .empty{padding:12px 2px;text-align:left}.scan-list .mini{min-height:40px}.scan-list.done strong{color:var(--ok)}.scan-list.todo strong{color:var(--warn)}@media(max-width:700px){.scan-lists{grid-template-columns:1fr}}</style><style>.file-action{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid var(--brand);border-radius:10px;padding:10px 15px;min-height:48px;font-weight:700;background:var(--brand);color:#fff}.file-action[aria-disabled="true"]{opacity:.45;pointer-events:none}.printbox .pending .row>*{flex:1 1 170px}.album-actions .primary{min-height:55px}#printMessage{overflow-wrap:anywhere}</style>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}#msgbox{display:block}.scan-preview video{display:block}.scan-preview video[hidden],.scan-preview .live-frame[hidden]{display:none}.li-actions{display:flex;gap:6px}</style>
 <style>.guide summary{cursor:pointer;font-weight:750;font-size:17px;min-height:44px;display:flex;align-items:center}.guide ol{padding-left:22px;margin:8px 0}.guide li{margin:8px 0}.guide h4{margin:16px 0 4px;font-size:14px}.guide ul{padding-left:20px;margin:4px 0}.guide .row{margin-top:12px}</style>
+<style>.album-tabs{display:none}.scan-lists.album{display:grid;grid-template-columns:1fr 1fr;gap:12px}.scan-lists.album .scan-list{display:block!important}.scan-lists.album .scan-list ul{max-height:420px}@media(max-width:700px){.scan-lists.album{grid-template-columns:1fr}.scan-lists.album .scan-list ul{max-height:240px}}@keyframes flashin{0%{background:#c9ecd3}100%{background:transparent}}.scan-list li.flash{animation:flashin 2.5s ease-out}</style>
 </head>
 <body>
 <header><div class="topline"><div class="brand"><div class="logo" aria-hidden="true">RF</div><div><h1>ResiFlow</h1><p>Penyimpanan lokal permanen &middot; Thermal 100 × 150 mm</p></div></div><span class="tag">UMKM / SHIPPING DESK</span></div></header>
@@ -32,7 +33,7 @@
 </div>
 <section class="panel" id="hasilscan"><div class="step">Album resi</div><h3>Album resi</h3><p class="muted">Barcode yang cocok langsung pindah dari Belum Dicetak ke Sudah Dicetak.</p>
 <div class="album-tabs" role="group" aria-label="Pilih album"><button id="albumTodo" aria-pressed="true">Belum Dicetak<strong id="todoCount">0</strong></button><button id="albumDone" aria-pressed="false">Sudah Dicetak<strong id="doneCount">0</strong></button></div>
-<div class="scan-lists album"><div class="scan-list todo" id="todoAlbum"><h3>Belum Dicetak</h3><small>Resi yang belum discan. Tidak perlu discan jika mau dicetak.</small><div class="row"><button id="printTodo" class="primary mini">Cetak semua yang belum dicetak</button></div><ul id="todoList"></ul></div><div class="scan-list done" id="doneAlbum" hidden><h3>Sudah Dicetak</h3><small>Scan fisik atau cetak dikonfirmasi</small><ul id="doneList"></ul></div></div></section>
+<div class="scan-lists album"><div class="scan-list todo" id="todoAlbum"><h3>Belum Dicetak (<span id="todoN">0</span>)</h3><small>Resi yang belum discan. Tidak perlu discan jika mau dicetak.</small><div class="row"><button id="printTodo" class="primary mini">Cetak semua yang belum dicetak</button></div><ul id="todoList"></ul></div><div class="scan-list done" id="doneAlbum"><h3>Sudah Dicetak (<span id="doneN">0</span>)</h3><small>Hasil scan, yang terbaru di atas</small><ul id="doneList"></ul></div></div></section>
 <section class="panel printbox" id="cetak"><div class="step">04 / Cetak thermal</div><h3>Cetak sisa resi &middot; 100 × 150 mm</h3><p class="muted" id="printSummary"></p><p class="hint">Isi dan barcode asli Shopee dipertahankan. Atur kertas 100 × 150 mm, skala 100%, portrait, margin 0.</p><div class="row"><button id="print" class="primary">Cetak sisa sekarang</button></div>
 <div id="pending" class="pending" hidden><p id="pendingText"></p><div class="row"><a id="downloadPrint" class="file-action primary" download="resi-sisa.pdf">Unduh PDF 100 × 150</a><button id="printNow" class="primary">Cetak langsung</button><button id="openPrint">Buka PDF / cetak</button></div><div class="row"><button id="confirmPrint">Konfirmasi berhasil cetak</button><button id="cancelPrint">Batalkan hasil</button></div></div></section>
 <section class="panel" id="cadangan"><div class="step">Cadangan</div><h3>Ekspor &amp; impor data</h3><p class="muted">Simpan cadangan berkala. File cadangan berisi PDF resi lengkap, jadi simpan dengan hati-hati.</p><div class="row"><button id="exp" class="mini">Ekspor cadangan</button><button id="impBtn" class="mini">Impor cadangan</button><input id="impFile" type="file" accept="application/json,.json" hidden><button id="clear" class="mini danger">Hapus semua data</button></div></section>
@@ -45,7 +46,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let items=[],files=new Map(),tab=0,seq=0,pend=[],pendUrl=null,armed=false;
+let lastCode=null,items=[],files=new Map(),tab=0,seq=0,pend=[],pendUrl=null,armed=false;
 try{pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"}catch(e){}
 /* penyimpanan */
 let dbp;
@@ -100,7 +101,7 @@ function handleScan(raw){
   const hit=findItem(n);
   if(!hit){beep(false);msg("bad","Tidak ditemukan di daftar: "+n);return}
   if(hit.status===1){beep(false);msg("info","Sudah discan sebelumnya: "+hit.code);return}
-  hit.status=1;hit.ts=Date.now();saveItem(hit);beep(true);render();msg("ok","Masuk Sudah Dicetak: "+(hit.code.startsWith("HAL-")?n:hit.code)+" · sisa belum dicetak: "+items.filter(x=>x.status===0).length);
+  hit.status=1;hit.ts=Date.now();lastCode=hit.code;saveItem(hit);beep(true);render();msg("ok","Masuk Sudah Dicetak: "+(hit.code.startsWith("HAL-")?n:hit.code)+" · sisa belum dicetak: "+items.filter(x=>x.status===0).length);
 }
 $("scanForm").onsubmit=e=>{e.preventDefault();handleScan($("scan").value);$("scan").value="";$("scan").focus()};
 /* kamera */
@@ -122,7 +123,7 @@ function fill(ul,L,done){
   ul.textContent="";
   if(!L.length){const li=document.createElement("li");li.className="empty muted";li.textContent=done?"Belum ada resi yang discan.":"Tidak ada resi yang belum dicetak.";ul.appendChild(li);return}
   L.forEach(it=>{
-    const li=document.createElement("li"),g=document.createElement("div");g.className="grow";
+    const li=document.createElement("li"),g=document.createElement("div");g.className="grow";if(it.code===lastCode&&done)li.className="flash";
     const c=document.createElement("code"),s=document.createElement("small");s.className="muted";
     const bad=it.code.startsWith("HAL-");c.textContent=bad?((it.alts&&it.alts[0])||"(nomor tidak terbaca)"):it.code;
     const f=files.get(it.fileId);s.textContent=(f?f.name:"file")+" · hal. "+(it.page+1);
@@ -137,7 +138,7 @@ function render(){
   $("issues").textContent=items.filter(x=>x.code.startsWith("HAL-")).length;
   $("todoCount").textContent=a.length;$("doneCount").textContent=b.length;
   $("albumTodo").setAttribute("aria-pressed",tab===0);$("albumDone").setAttribute("aria-pressed",tab===1);
-  $("todoAlbum").hidden=tab!==0;$("doneAlbum").hidden=tab!==1;
+  $("todoN").textContent=a.length;$("doneN").textContent=b.length;
   fill($("todoList"),a,false);fill($("doneList"),b,true);
   $("printSummary").textContent=a.length?a.length+" resi belum dicetak akan dicetak (yang sudah discan tidak ikut).":"Tidak ada resi tersisa untuk dicetak.";
   $("print").disabled=!a.length;$("printTodo").disabled=!a.length;
