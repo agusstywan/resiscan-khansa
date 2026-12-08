@@ -29,7 +29,7 @@
 <div class="scan-actions"><button id="cameraBtn" class="primary">Aktifkan kamera</button></div>
 <form id="scanForm" class="row"><input id="scan" class="field grow" placeholder="Scan atau ketik nomor resi, lalu Enter" autocomplete="off" spellcheck="false"><button id="scanBtn" class="primary">Cek resi</button></form>
 <p id="message" class="notice" hidden></p></section>
-<section class="panel" id="impor"><div class="step">01 / Impor</div><h3>Masukkan PDF gabungan</h3><p class="muted">Nomor dibaca dari teks halaman, dan dari gambar barcode kalau teks tidak ada. Resi yang sudah tersimpan tidak dimasukkan dua kali.</p><input class="field" id="file" type="file" accept="application/pdf,.pdf" multiple><div class="row" style="margin-top:10px"><button id="import" class="primary">Impor PDF</button></div><p id="prog" class="hint"></p><div class="notice">Label dengan banyak produk yang melanjut ke halaman berikutnya otomatis digabung menjadi 1 resi dan dicetak lengkap.</div></section>
+<section class="panel" id="impor"><div class="step">01 / Impor</div><h3>Masukkan PDF gabungan</h3><p class="muted">Nomor dibaca dari teks halaman, dan dari gambar barcode kalau teks tidak ada. Resi yang sudah tersimpan tidak dimasukkan dua kali.</p><input class="field" id="file" type="file" accept="application/pdf,.pdf" multiple><div class="row" style="margin-top:10px"><button id="import" class="primary">Impor PDF</button></div><p id="prog" class="hint"></p><div class="notice">Satu resi = satu label. Label yang daftar produknya melebar ke 2 halaman atau lebih otomatis digabung dan dicetak lengkap.</div></section>
 </div>
 <section class="panel" id="hasilscan"><div class="step">Album resi</div><h3>Album resi</h3><p class="muted">Barcode yang cocok langsung pindah dari Belum Dicetak ke Sudah Dicetak.</p>
 <div class="album-tabs" role="group" aria-label="Pilih album"><button id="albumTodo" aria-pressed="true">Belum Dicetak<strong id="todoCount">0</strong></button><button id="albumDone" aria-pressed="false">Sudah Dicetak<strong id="doneCount">0</strong></button></div>
@@ -53,68 +53,53 @@ let dbp;
 try{dbp=new Promise((res,rej)=>{const r=indexedDB.open("resi-app",1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("files",{keyPath:"id"});d.createObjectStore("resi",{keyPath:"code"})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}catch(e){dbp=Promise.reject(e)}
 function idb(st,mode,fn){return dbp.then(d=>new Promise((res,rej)=>{const t=d.transaction(st,mode),q=fn(t.objectStore(st));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})).catch(()=>null)}
 const saveItem=x=>idb("resi","readwrite",s=>s.put(x)),saveFile=f=>idb("files","readwrite",s=>s.put(f));
-const norm=x=>{if(!Array.isArray(x.pages)||!x.pages.length)x.pages=[x.page||0];x.page=x.pages[0];return x};
-async function load(){const a=await idb("resi","readonly",s=>s.getAll()),f=await idb("files","readonly",s=>s.getAll());(f||[]).forEach(x=>files.set(x.id,x));items=(a||[]).map(norm).sort((x,y)=>x.seq-y.seq);seq=items.reduce((m,x)=>Math.max(m,x.seq),0);render()}
+async function load(){const a=await idb("resi","readonly",s=>s.getAll()),f=await idb("files","readonly",s=>s.getAll());(f||[]).forEach(x=>files.set(x.id,x));items=(a||[]).sort((x,y)=>x.seq-y.seq);seq=items.reduce((m,x)=>Math.max(m,x.seq),0);render()}
 /* pesan dan riwayat */
 let mt;
 function msg(type,t){const m=$("message");m.hidden=false;m.textContent=t;m.style.borderLeftColor=type==="ok"?"var(--ok)":type==="bad"?"var(--bad)":"var(--gold)";clearTimeout(mt);mt=setTimeout(()=>m.hidden=true,5000);log(t)}
 function log(t){const li=document.createElement("li");li.textContent=new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})+" · "+t;const h=$("history");h.prepend(li);while(h.children.length>30)h.lastChild.remove()}
-let actx=null;
-function beep(ok){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume();const o=actx.createOscillator();o.frequency.value=ok?880:220;o.connect(actx.destination);o.start();o.stop(actx.currentTime+(ok?.09:.26))}catch(e){}}
+function beep(ok){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator();o.frequency.value=ok?880:220;o.connect(c.destination);o.start();setTimeout(()=>{o.stop();c.close()},ok?90:260)}catch(e){}}
 /* baca PDF */
 const clean=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,"");
-function tokens(text){const s=new Set(),u=text.toUpperCase();(u.replace(/\s+/g,"").match(/SPX[A-Z]{0,3}\d{8,}[A-Z]?/g)||[]).forEach(w=>s.add(w));u.split(/[^A-Z0-9]+/).forEach(w=>{if(w.length>=8&&w.length<=30&&/\d/.test(w)&&/[A-Z]/.test(w))s.add(w)});return[...s].slice(0,40)}
-function findResi(text){const t=text.replace(/\s+/g," ");let m=t.match(/\bSPX[A-Z]{0,3}\d{8,}[A-Z]?\b/i);if(m)return m[0].toUpperCase();m=t.replace(/\s+/g,"").match(/SPX[A-Z]{0,3}\d{8,}[A-Z]?/i);if(m)return m[0].toUpperCase();m=t.match(/no\.?\s*resi\s*[:\-]?\s*([A-Z0-9]{8,})/i);if(m)return m[1].toUpperCase();m=t.match(/\b[A-Z]{2,5}\d{9,15}\b/);return m?m[0]:null}
+function tokens(text){const s=new Set(),u=text.toUpperCase();u.split(/[^A-Z0-9]+/).forEach(w=>{if(w.length>=8&&w.length<=30&&/\d/.test(w))s.add(w)});(u.replace(/\s+/g,"").match(/SPX[A-Z]{0,3}\d{8,}/g)||[]).forEach(w=>s.add(w));return[...s].slice(0,40)}
+function findResi(text){const t=String(text).toUpperCase().replace(/\s+/g," ");let m=t.match(/SPX[A-Z]{0,3}\d{8,}[A-Z]?(?![A-Z0-9])/);if(m)return m[0];m=t.replace(/\s+/g,"").match(/SPX[A-Z]{0,3}\d{8,}[A-Z]?/);if(m)return m[0];m=t.match(/NO\.?\s*RESI\s*[:\-]?\s*([A-Z0-9]{8,})/);if(m)return m[1];m=t.match(/\b[A-Z]{2,5}\d{9,15}[A-Z]?\b/);return m?m[0]:null}
 async function bcCanvas(cv){
   if("BarcodeDetector" in window){try{const r=await new BarcodeDetector().detect(cv),v=r.map(x=>clean(x.rawValue)).filter(Boolean);if(v.length)return v}catch(e){}}
   try{const rd=new ZXing.MultiFormatReader(),h=new Map();h.set(ZXing.DecodeHintType.TRY_HARDER,true);rd.setHints(h);const bm=new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cv)));const t=clean(rd.decode(bm).getText());return t?[t]:[]}catch(e){return[]}
 }
 async function pageBarcodes(pg){const vp=pg.getViewport({scale:2}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;return bcCanvas(cv)}
-function groupPages(info){
-  const out=[];let cur=null;
-  info.forEach((q,i)=>{
-    const head=/Penerima|Pengirim/i.test(q.text);
-    if(cur&&((q.code&&q.code===cur.code)||(!q.code&&!head&&q.text.trim()))){cur.pages.push(i);cur.alts=[...new Set([...cur.alts,...q.alts])].slice(0,40);return}
-    cur={code:q.code,alts:q.alts.slice(),pages:[i]};out.push(cur);
-  });
-  return out;
-}
 async function readPdf(file){
-  if(typeof pdfjsLib==="undefined")throw new Error("pdf.js belum termuat");
+  if(typeof pdfjsLib==="undefined")throw new Error("Library PDF belum termuat. Cek koneksi internet lalu muat ulang halaman.");
   const buf=await file.arrayBuffer(),id=Date.now()+"-"+Math.random().toString(36).slice(2,6),rec={id,name:file.name,bytes:buf};
-  files.set(id,rec);saveFile(rec);
-  const doc=await pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0))}).promise;let a=0,d=0,n=0,multi=0;const info=[];
+  files.set(id,rec);
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0))}).promise;let a=0,d=0,n=0,c=0;const mine=new Map(),dupSeen=new Set();
   for(let p=1;p<=doc.numPages;p++){
     $("prog").textContent=file.name+": halaman "+p+"/"+doc.numPages;
     const pg=await doc.getPage(p),tc=await pg.getTextContent();const text=tc.items.map(i=>i.str).join(" ");let code=findResi(text),alts=tokens(text);
-    const head=/Penerima|Pengirim/i.test(text);
-    if(!code&&(head||!text.trim())){try{const v=await pageBarcodes(pg);if(v.length){code=v[0];alts=[...new Set([...v,...alts])]}}catch(e){}}
-    info.push({text,code,alts});
+    if(!code){const v=await pageBarcodes(pg);if(v.length){code=v[0];alts=[...new Set([...v,...alts])]}}
+    if(!code){code="HAL-"+id+"-"+p;n++}
+    if(mine.has(code)){const it=mine.get(code);it.pages.push(p-1);saveItem(it);c++;continue}
+    if(items.some(x=>x.code===code)){if(!dupSeen.has(code)){dupSeen.add(code);d++}continue}
+    if(!code.startsWith("HAL-"))alts=[...new Set([code,...alts])];
+    const it={code,alts,fileId:id,page:p-1,pages:[p-1],status:0,seq:++seq,ts:Date.now()};
+    items.push(it);mine.set(code,it);saveItem(it);a++;
   }
-  for(const g of groupPages(info)){
-    const code=g.code||("HAL-"+id+"-"+(g.pages[0]+1));
-    if(!g.code)n++;
-    if(items.some(x=>x.code===code)){d++;continue}
-    const it={code,alts:g.alts,fileId:id,pages:g.pages,page:g.pages[0],status:0,seq:++seq,ts:Date.now()};
-    if(g.pages.length>1)multi++;
-    items.push(it);saveItem(it);a++;
-  }
-  if(!a){files.delete(id);idb("files","readwrite",s=>s.delete(id))}
-  return{a,d,n,multi};
+  if(a){saveFile(rec)}else{files.delete(id)}
+  return{a,d,n,c};
 }
 $("import").onclick=async()=>{
   const fl=[...$("file").files];if(!fl.length){msg("bad","Pilih file PDF dulu.");return}
-  let a=0,d=0,n=0,m=0;$("import").disabled=true;
-  for(const f of fl){try{const r=await readPdf(f);a+=r.a;d+=r.d;n+=r.n;m+=r.multi}catch(e){msg("bad","Gagal membaca "+f.name+(typeof pdfjsLib==="undefined"?" (library PDF gagal dimuat, cek koneksi internet)":""))}}
-  $("import").disabled=false;$("file").value="";$("prog").textContent="";tab=0;
-  msg(a?"ok":"info",a+" resi baru masuk"+(m?" ("+m+" resi lebih dari 1 halaman)":"")+(d?", "+d+" sudah ada":"")+(n?", "+n+" nomor tidak terbaca":""));render();
+  let a=0,d=0,n=0,c=0;
+  for(const f of fl){try{const r=await readPdf(f);a+=r.a;d+=r.d;n+=r.n;c+=r.c}catch(e){msg("bad","Gagal membaca "+f.name+(e&&e.message?": "+e.message:""))}}
+  $("file").value="";$("prog").textContent="";tab=0;
+  msg(a?"ok":"info",a+" resi baru masuk"+(d?", "+d+" sudah ada":"")+(c?", "+c+" halaman lanjutan digabung":"")+(n?", "+n+" nomor tidak terbaca":""));render();
 };
 /* scan */
 function findItem(raw){
   const n=clean(raw);if(n.length<6)return null;
   const e=items.find(x=>x.code===n);if(e)return e;
   const c=items.filter(x=>(x.alts||[]).includes(n));if(c.length===1)return c[0];
-  const f=items.filter(x=>n.length>=10&&!x.code.startsWith("HAL-")&&(n.includes(x.code)||x.code.includes(n)));return f.length===1?f[0]:null;
+  return items.find(x=>n.length>=8&&!x.code.startsWith("HAL-")&&(n.includes(x.code)||x.code.includes(n)))||null;
 }
 function handleScan(raw){
   const n=clean(raw);if(n.length<6)return;
@@ -146,7 +131,7 @@ function fill(ul,L,done){
     const li=document.createElement("li"),g=document.createElement("div");g.className="grow";if(it.code===lastCode&&done)li.className="flash";
     const c=document.createElement("code"),s=document.createElement("small");s.className="muted";
     const bad=it.code.startsWith("HAL-");c.textContent=bad?((it.alts&&it.alts[0])||"(nomor tidak terbaca)"):it.code;
-    const f=files.get(it.fileId);const pgs=it.pages||[it.page||0];s.textContent=(f?f.name:"file (hilang)")+" · hal. "+(pgs.length>1?(pgs[0]+1)+"–"+(pgs[pgs.length-1]+1)+" ("+pgs.length+" hal.)":pgs[0]+1);
+    const f=files.get(it.fileId);s.textContent=(f?f.name:"file")+" · hal. "+(it.pages||[it.page]).map(x=>x+1).join(", ");
     g.append(c,s);const b=document.createElement("button");b.className="mini";b.textContent=done?"Kembalikan":"Tandai dicetak";
     b.onclick=()=>{it.status=done?0:1;it.ts=Date.now();saveItem(it);log((done?"Dikembalikan: ":"Ditandai dicetak: ")+it.code);render()};
     li.append(g,b);ul.appendChild(li);
@@ -168,24 +153,22 @@ $("albumTodo").onclick=()=>{tab=0;render()};$("albumDone").onclick=()=>{tab=1;re
 /* cetak sisa */
 $("print").onclick=async()=>{
   const todo=items.filter(x=>x.status===0);if(!todo.length)return;
-  if(typeof PDFLib==="undefined"){msg("bad","Library PDF belum termuat. Cek koneksi internet lalu muat ulang halaman.");return}
   $("print").disabled=true;
   try{
-    const W=283.46,H=425.2,out=await PDFLib.PDFDocument.create(),cache=new Map();let sheets=0,missing=0,printed=[];
-    for(const it of todo){
-      const f=files.get(it.fileId);if(!f){missing++;continue}
+    const out=await PDFLib.PDFDocument.create(),cache=new Map();
+    if(typeof PDFLib==="undefined")throw new Error("Library cetak belum termuat. Cek koneksi internet lalu muat ulang halaman.");
+    const W=100/25.4*72,H=150/25.4*72;let pgCount=0;
+    for(const it of todo){const f=files.get(it.fileId);if(!f)continue;
       if(!cache.has(it.fileId))cache.set(it.fileId,await PDFLib.PDFDocument.load(f.bytes.slice(0),{ignoreEncryption:true}));
-      const src=cache.get(it.fileId),idx=(it.pages||[it.page||0]).filter(i=>i>=0&&i<src.getPageCount());
-      if(!idx.length){missing++;continue}
-      const emb=await out.embedPdf(src,idx);
-      for(const e of emb){const pg=out.addPage([W,H]),k=Math.min(W/e.width,H/e.height);pg.drawPage(e,{x:(W-e.width*k)/2,y:(H-e.height*k)/2,xScale:k,yScale:k});sheets++}
-      printed.push(it.code);
-    }
-    if(!sheets){msg("bad","File PDF sumber tidak ditemukan. Impor ulang PDF atau pulihkan dari cadangan.");render();return}
+      const src=cache.get(it.fileId);
+      for(const pi of (it.pages||[it.page])){if(pi>=src.getPageCount())continue;
+        const[ep]=await out.embedPages([src.getPage(pi)]);const sc=Math.min(W/ep.width,H/ep.height),w=ep.width*sc,h=ep.height*sc;
+        const pg=out.addPage([W,H]);pg.drawPage(ep,{x:(W-w)/2,y:H-h,width:w,height:h});pgCount++}}
+    if(!pgCount)throw new Error("file PDF asli tidak ditemukan");
     if(pendUrl)URL.revokeObjectURL(pendUrl);
-    pendUrl=URL.createObjectURL(new Blob([await out.save()],{type:"application/pdf"}));pend=printed;
-    $("downloadPrint").href=pendUrl;$("pendingText").textContent=printed.length+" resi ("+sheets+" lembar) sedang dicetak. Setelah hasil cetak benar, tekan Konfirmasi supaya masuk Sudah Dicetak."+(missing?" "+missing+" resi dilewati karena file PDF-nya hilang.":"");$("pending").hidden=false;log("PDF thermal disiapkan: "+printed.length+" resi, "+sheets+" lembar");doPrint();
-  }catch(e){console.error(e);msg("bad","Gagal menyusun PDF.")}
+    pendUrl=URL.createObjectURL(new Blob([await out.save()],{type:"application/pdf"}));pend=todo.map(x=>x.code);window._pgc=pgCount;
+    $("downloadPrint").href=pendUrl;$("pendingText").textContent=todo.length+" resi ("+pgCount+" halaman) sedang dicetak. Setelah hasil cetak benar, tekan Konfirmasi supaya masuk Sudah Dicetak.";$("pending").hidden=false;log("PDF thermal disiapkan: "+todo.length+" resi, "+pgCount+" halaman");doPrint();
+  }catch(e){msg("bad","Gagal menyusun PDF"+(e&&e.message?": "+e.message:"")+".")}
   render();
 };
 function doPrint(){if(!pendUrl)return;const o=$("pf");if(o)o.remove();const f=document.createElement("iframe");f.id="pf";f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){window.open(pendUrl,"_blank")}};f.src=pendUrl;document.body.appendChild(f)}
@@ -195,16 +178,17 @@ $("confirmPrint").onclick=()=>{items.forEach(x=>{if(pend.includes(x.code)){x.sta
 $("cancelPrint").onclick=()=>{pend=[];$("pending").hidden=true;log("Hasil cetak dibatalkan")};
 /* panduan */
 const GUIDE={title:"Panduan ResiFlow",steps:[
-"Upload PDF Shopee di bagian Upload PDF, lalu tekan Impor PDF. Halaman lanjutan (daftar produk yang panjang) otomatis digabung ke resi yang sama.",
+"Upload PDF Shopee di bagian Upload PDF, lalu tekan Impor PDF. Label yang melebar ke 2 halaman atau lebih digabung jadi satu resi.",
 "Scan semua label fisik yang masih ada di meja packing (scanner USB atau kamera HP). Setiap resi yang cocok otomatis pindah dari Belum Dicetak ke Sudah Dicetak.",
 "Jumlah Belum Dicetak otomatis berkurang setiap resi discan. Sisanya adalah resi yang belum ada label fisiknya.",
-"Kapan saja, tekan Cetak sisa sekarang (atau Cetak semua yang belum dicetak di tab Belum Dicetak). Hanya resi yang belum discan yang ikut tercetak. Atur kertas 100 x 150 mm, skala 100%, portrait, margin 0.",
+"Kapan saja, tekan Cetak sisa sekarang (atau Cetak semua yang belum dicetak di tab Belum Dicetak). Hanya resi yang belum discan yang ikut tercetak. PDF hasil sudah berukuran 100 x 150 mm. Di dialog cetak pilih kertas 100 x 150 mm, skala 100%, portrait, margin 0.",
 "Setelah hasil cetak benar, tekan Konfirmasi berhasil cetak supaya resi tadi masuk ke Sudah Dicetak.",
 "Ekspor cadangan secara berkala di bagian Cadangan."],
 tips:[
 "Nomor tidak terbaca: nomor resi tidak ditemukan di halaman PDF. Resi tetap ikut tercetak, tapi tidak bisa dicocokkan lewat scan. Gunakan tombol Tandai dicetak secara manual jika perlu.",
 "Tidak ditemukan di daftar: barcode yang discan tidak ada di PDF yang diimpor. Pastikan PDF-nya sudah diimpor dan label yang discan memang dari batch itu.",
 "Sudah discan sebelumnya: resi itu sudah ada di Sudah Dicetak. Tombol Kembalikan memindahkannya ke Belum Dicetak.",
+"Resi yang daftar produknya lebih dari satu halaman tetap dicetak lengkap; jumlah halaman cetak bisa lebih banyak dari jumlah resi.",
 "Cetak langsung mungkin tidak jalan di HP iOS. Gunakan Unduh PDF atau Buka PDF / cetak.",
 "Data tersimpan hanya di browser yang dipakai. Jangan hapus data browser, dan ekspor cadangan sebelum ganti perangkat."]};
 (function(){const b=$("guideBody");
@@ -235,10 +219,10 @@ $("impFile").onchange=async e=>{
   const f=e.target.files[0];e.target.value="";if(!f)return;
   try{
     const d=JSON.parse(await f.text());if(d.app!=="resi-tracker")throw 0;
-    for(const x of (d.files||[])){if(files.has(x.id))continue;const r={id:x.id,name:x.name,bytes:unb64(x.b64)};files.set(r.id,r);await saveFile(r)}
+    for(const x of d.files){if(files.has(x.id))continue;const r={id:x.id,name:x.name,bytes:unb64(x.b64)};files.set(r.id,r);await saveFile(r)}
     let a=0,u=0;
-    for(const x0 of (d.items||[])){const x=norm(x0),cur=items.find(i=>i.code===x.code);if(!cur){x.seq=++seq;items.push(x);saveItem(x);a++}else if(x.status===1&&cur.status===0){cur.status=1;cur.ts=x.ts;saveItem(cur);u++}}
-    msg("ok",a+" resi ditambah, "+u+" status diperbarui.");render();
+    for(const x of d.items){const cur=items.find(i=>i.code===x.code);if(!cur){x.seq=++seq;items.push(x);saveItem(x);a++}else if(x.status===1&&cur.status===0){cur.status=1;cur.ts=x.ts;saveItem(cur);u++}}
+    await migrate();msg("ok",a+" resi ditambah, "+u+" status diperbarui.");render();
   }catch(err){msg("bad","File cadangan tidak valid.")}
 };
 $("clear").onclick=async()=>{
@@ -255,14 +239,39 @@ async function reindex(){
     const f=files.get(id);if(!f){L.forEach(x=>{x.alts=[];saveItem(x)});continue}
     try{
       const doc=await pdfjsLib.getDocument({data:new Uint8Array(f.bytes.slice(0))}).promise;
-      for(const x of L){let a=[];for(const pn of x.pages){const pg=await doc.getPage(pn+1),tc=await pg.getTextContent();a=[...new Set([...a,...tokens(tc.items.map(i=>i.str).join(" "))])]}
-        if(x.code.startsWith("HAL-")||!a.length){const v=await pageBarcodes(await doc.getPage(x.pages[0]+1));a=[...new Set([...v,...a])]}
-        x.alts=a.slice(0,40);saveItem(x)}
+      for(const x of L){const pg=await doc.getPage(x.page+1),tc=await pg.getTextContent();let a=tokens(tc.items.map(i=>i.str).join(" "));
+        if(x.code.startsWith("HAL-")||!a.length){const v=await pageBarcodes(pg);a=[...new Set([...v,...a])]}
+        if(!x.code.startsWith("HAL-"))a=[...new Set([x.code,...a])];x.alts=a;saveItem(x)}
     }catch(e){}
   }
   $("prog").textContent="";render();
 }
-load().then(reindex);render();
+async function migrate(){
+  const old=items.filter(x=>!x.pages);if(!old.length)return;
+  const by=new Map();old.forEach(x=>{if(!by.has(x.fileId))by.set(x.fileId,[]);by.get(x.fileId).push(x)});
+  $("prog").textContent="Memperbarui data lama (halaman lanjutan & nomor resi)...";
+  for(const[id,L]of by){
+    const f=files.get(id);
+    if(!f||typeof pdfjsLib==="undefined"){L.forEach(x=>{x.pages=[x.page];saveItem(x)});continue}
+    try{
+      const doc=await pdfjsLib.getDocument({data:new Uint8Array(f.bytes.slice(0))}).promise,codes=[];
+      for(let p=1;p<=doc.numPages;p++){const tc=await(await doc.getPage(p)).getTextContent();codes.push(findResi(tc.items.map(i=>i.str).join(" ")))}
+      for(const x of L){
+        const nc=x.code.startsWith("HAL-")?null:codes[x.page];
+        x.pages=nc?codes.map((c,i)=>c===nc?i:-1).filter(i=>i>=0):[x.page];
+        if(nc&&nc!==x.code){
+          const oldCode=x.code,ex=items.find(y=>y!==x&&y.code===nc);
+          await idb("resi","readwrite",s=>s.delete(oldCode));
+          if(ex){if(x.status===1&&ex.status===0){ex.status=1;ex.ts=x.ts}if(!ex.pages)ex.pages=x.pages;saveItem(ex);items.splice(items.indexOf(x),1);continue}
+          x.code=nc;x.alts=[...new Set([nc,oldCode,...(x.alts||[])])];
+        }
+        saveItem(x);
+      }
+    }catch(e){L.forEach(x=>{if(!x.pages){x.pages=[x.page];saveItem(x)}})}
+  }
+  $("prog").textContent="";render();
+}
+load().then(migrate).then(reindex).catch(()=>{});render();
 </script>
 </body>
 </html>
