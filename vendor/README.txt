@@ -1,1 +1,0 @@
-Optional vendor directory. Run npm install, then npm run vendor on a connected computer. Without local assets the application uses pinned jsDelivr URLs; internet is required for the first use of each PDF/barcode engine. Do not copy untrusted dependencies here.
